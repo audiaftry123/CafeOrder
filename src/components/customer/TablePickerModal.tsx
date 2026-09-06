@@ -107,10 +107,4 @@ export const TablePickerModal: React.FC<TablePickerModalProps> = ({
         <div className="mt-5 p-3.5 rounded-2xl bg-[#F5F5F0] border border-[#E6E4DD] text-xs text-[#786C5E] flex items-start gap-2">
           <span className="text-[#FF6321] font-bold">💡 Info:</span>
           <span>
-            Di cafe nyata, setiap meja memiliki stand QR Code fisik yang otomatis membuka URL unik seperti <code className="text-[#2C1E12] font-mono font-bold">/menu?table={currentTable}</code> tanpa perlu memilih meja secara manual.
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-};
+            setiap meja memiliki stand QR Code fisik yang otomatis membuka URL unik seperti <code className="text-[#2C1E12] font-mono font-bold">/menu?table={currentTable}</code> tanpa perlu memilih meja secara manual. </span> </div> </div> </div> ); };
