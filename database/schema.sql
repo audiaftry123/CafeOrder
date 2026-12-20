@@ -178,6 +178,8 @@ CREATE TABLE IF NOT EXISTS promos (
   title VARCHAR(255) NOT NULL DEFAULT '',
   subtitle VARCHAR(255) NOT NULL DEFAULT '',
   image_url TEXT NOT NULL DEFAULT '',
+  video_url TEXT NULL,
+  media_type ENUM('image','video') NOT NULL DEFAULT 'image',
   image_public_id VARCHAR(255) NOT NULL DEFAULT '',
   is_active TINYINT(1) NOT NULL DEFAULT 1,
   theme ENUM('dark','light') NOT NULL DEFAULT 'dark',

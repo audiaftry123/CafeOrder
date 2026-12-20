@@ -23,6 +23,12 @@ const getAuthHeaders = () => {
   };
 };
 
+const urgencyLevel = (urgency: string): 'High' | 'Medium' | 'Low' => {
+  if (urgency.includes('Kritis')) return 'High';
+  if (urgency.includes('Peringatan')) return 'Medium';
+  return 'Low';
+};
+
 export const api = {
   // Auth
   async login(email: string, password: string): Promise<{ success: boolean; token: string; user: User; message?: string }> {
@@ -304,7 +310,7 @@ export const api = {
             intensityScore: c.averageOrders,
           })),
           recommendations: json.data.peakHoursClustering.slice(0, 4).map((c: any) => ({
-            timeWindow: `${c.hour}:00 - ${parseInt(c.hour) + 1}:00 WIB`,
+            timeWindow: `${c.hour}:00 - ${Number.parseInt(c.hour, 10) + 1}:00 WIB`,
             trafficLevel: c.trafficLevel,
             recommendedStaff: `${c.recommendedStaff} Staff (Barista + Kasir)`,
           })),
@@ -329,7 +335,7 @@ export const api = {
           unit: r.unit,
           daysUntilStockOut: r.estimatedDaysRemaining,
           recommendedRestockAmount: r.recommendedOrderQty,
-          urgency: r.urgency.includes('Kritis') ? 'High' : r.urgency.includes('Peringatan') ? 'Medium' : 'Low',
+          urgency: urgencyLevel(r.urgency),
         })),
       };
     }
@@ -399,6 +405,8 @@ export const api = {
       headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: formData,
     });
-    return res.json();
+    const body = await res.json().catch(() => null);
+    if (body) return body;
+    return { success: false, data: { url: '', publicId: '' }, message: res.status === 413 ? 'Ukuran file terlalu besar' : 'Upload gagal' };
   },
 };

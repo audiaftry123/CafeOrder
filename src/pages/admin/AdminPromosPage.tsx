@@ -1,20 +1,42 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Megaphone, Save, CheckCircle, XCircle, Eye, EyeOff,
+  Megaphone, Save, CheckCircle, XCircle, Eye,
   Upload, Image as ImageIcon, Sparkles, Tag, Clock, RefreshCw
 } from 'lucide-react';
 import { api } from '../../services/api.js';
 import { Promo } from '../../types/index.js';
+import { useAuth } from '../../context/AuthContext.js';
 
 const CLOUDINARY_CONFIGURED = true; // akan fallback ke URL manual jika gagal
 
 const isVideoUrl = (value?: string) => {
   if (!value) return false;
   const lower = value.toLowerCase();
-  return /\.(mp4|webm|ogg|mov|m4v|avi)(\?|$)/.test(lower) || lower.includes('video');
+  return /\.(mp4|webm|ogg|mov|m4v|avi)(\?|#|$)/.test(lower) || /res\.cloudinary\.com\/[^/]+\/video\/upload\//.test(lower);
+};
+
+const isHttpUrl = (value: string) => /^https?:\/\/\S+$/i.test(value);
+
+const ALLOWED_UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'video/ogg', 'video/quicktime'];
+const MAX_UPLOAD_BYTES = 7 * 1024 * 1024;
+
+const PreviewMedia: React.FC<{ promo: Promo }> = ({ promo }) => {
+  const url = promo.videoUrl || promo.imageUrl;
+  if (!url) {
+    return (
+      <div className={`w-full h-full flex items-center justify-center ${promo.theme === 'dark' ? 'bg-[#3D2C1E]' : 'bg-stone-100'}`}>
+        <ImageIcon className="w-6 h-6 text-stone-400" />
+      </div>
+    );
+  }
+  if (isVideoUrl(url)) {
+    return <video src={url} className="w-full h-full object-cover" muted playsInline autoPlay loop />;
+  }
+  return <img src={url} alt={promo.title} className="w-full h-full object-cover" referrerPolicy="no-referrer" />;
 };
 
 export const AdminPromosPage: React.FC = () => {
+  const { isAdmin } = useAuth();
   const [promos, setPromos] = useState<Promo[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<number | null>(null);
@@ -32,7 +54,7 @@ export const AdminPromosPage: React.FC = () => {
         res.data.forEach((p) => { init[p.id] = { ...p }; });
         setForms(init);
       }
-    }).finally(() => setLoading(false));
+    }).catch(() => {}).finally(() => setLoading(false));
   }, []);
 
   const setField = (id: number, field: keyof Promo, value: any) => {
@@ -40,8 +62,16 @@ export const AdminPromosPage: React.FC = () => {
   };
 
   const handleMediaUpload = async (id: number, file: File) => {
-    setUploading(id);
     setMsg(null);
+    if (!ALLOWED_UPLOAD_TYPES.includes(file.type)) {
+      setMsg({ id, type: 'error', text: 'Format tidak didukung. Gunakan JPG, PNG, WEBP, MP4, WEBM, OGG, atau MOV.' });
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setMsg({ id, type: 'error', text: 'Ukuran file maksimal 7 MB.' });
+      return;
+    }
+    setUploading(id);
     try {
       const res = await api.uploadPromoImage(file);
       if (res.success && res.data?.url) {
@@ -66,10 +96,19 @@ export const AdminPromosPage: React.FC = () => {
   };
 
   const handleSave = async (id: number) => {
-    setSaving(id);
     setMsg(null);
+    const mediaUrl = (forms[id]?.videoUrl || forms[id]?.imageUrl || '').trim();
+    if (mediaUrl && !isHttpUrl(mediaUrl)) {
+      setMsg({ id, type: 'error', text: 'Link gambar/video harus diawali http:// atau https://' });
+      return;
+    }
+    setSaving(id);
     try {
-      const res = await api.updatePromo(id, forms[id]);
+      const res = await api.updatePromo(id, {
+        ...forms[id],
+        imageUrl: forms[id]?.imageUrl?.trim() ?? '',
+        videoUrl: forms[id]?.videoUrl?.trim() ?? '',
+      });
       if (res.success) {
         setPromos((prev) => prev.map((p) => p.id === id ? res.data : p));
         setMsg({ id, type: 'success', text: 'Banner promo berhasil disimpan!' });
@@ -82,6 +121,14 @@ export const AdminPromosPage: React.FC = () => {
       setSaving(null);
     }
   };
+
+  if (!isAdmin) {
+    return (
+      <div className="bg-stone-900 border border-stone-800 rounded-2xl p-6 text-stone-300 text-sm max-w-3xl">
+        Banner promo hanya dapat diubah oleh akun Administrator. Silakan login sebagai admin.
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -133,17 +180,7 @@ export const AdminPromosPage: React.FC = () => {
                 </p>
               </div>
               <div className="w-16 h-16 rounded-xl overflow-hidden flex-shrink-0">
-                {p.videoUrl || p.imageUrl ? (
-                  isVideoUrl(p.videoUrl || p.imageUrl) ? (
-                    <video src={p.videoUrl || p.imageUrl} className="w-full h-full object-cover" muted playsInline autoPlay loop />
-                  ) : (
-                    <img src={p.imageUrl || p.videoUrl} alt={p.title} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                  )
-                ) : (
-                  <div className={`w-full h-full flex items-center justify-center ${p.theme === 'dark' ? 'bg-[#3D2C1E]' : 'bg-stone-100'}`}>
-                    <ImageIcon className="w-6 h-6 text-stone-400" />
-                  </div>
-                )}
+                <PreviewMedia promo={p} />
               </div>
               {!p.isActive && (
                 <div className="absolute inset-0 flex items-center justify-center">
@@ -172,24 +209,29 @@ export const AdminPromosPage: React.FC = () => {
               <h2 className="text-base font-bold text-stone-100">
                 Banner {promo.id} — <span className="text-amber-400">{promo.theme === 'dark' ? 'Gelap (Kiri)' : 'Terang (Kanan)'}</span>
               </h2>
-              <label className="flex items-center gap-2 cursor-pointer">
+              <div className="flex items-center gap-2">
                 <span className="text-xs text-stone-400">Aktif</span>
-                <div
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={!!form.isActive}
+                  aria-label={`Aktifkan banner ${promo.id}`}
                   onClick={() => setField(promo.id, 'isActive', !form.isActive)}
                   className={`w-10 h-5 rounded-full transition-colors relative cursor-pointer ${form.isActive ? 'bg-amber-500' : 'bg-stone-700'}`}
                 >
-                  <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${form.isActive ? 'translate-x-5' : 'translate-x-0.5'}`} />
-                </div>
-              </label>
+                  <span className={`absolute top-0.5 left-0 w-4 h-4 rounded-full bg-white shadow transition-transform ${form.isActive ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* Label Badge */}
               <div>
-                <label className="block text-xs font-semibold text-stone-300 mb-1.5">
+                <label htmlFor={`promo-label-${promo.id}`} className="block text-xs font-semibold text-stone-300 mb-1.5">
                   {promo.theme === 'dark' ? <><Sparkles className="w-3 h-3 inline mr-1 text-amber-400" />Label Badge (oranye)</> : <><Tag className="w-3 h-3 inline mr-1 text-emerald-400" />Label Badge (hijau)</>}
                 </label>
                 <input
+                  id={`promo-label-${promo.id}`}
                   type="text"
                   value={form.label || ''}
                   onChange={(e) => setField(promo.id, 'label', e.target.value)}
@@ -200,8 +242,9 @@ export const AdminPromosPage: React.FC = () => {
 
               {/* Theme */}
               <div>
-                <label className="block text-xs font-semibold text-stone-300 mb-1.5">Tema Banner</label>
+                <label htmlFor={`promo-theme-${promo.id}`} className="block text-xs font-semibold text-stone-300 mb-1.5">Tema Banner</label>
                 <select
+                  id={`promo-theme-${promo.id}`}
                   value={form.theme || 'dark'}
                   onChange={(e) => setField(promo.id, 'theme', e.target.value)}
                   className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3 py-2 text-sm text-stone-100 focus:outline-none focus:border-amber-500"
@@ -214,8 +257,9 @@ export const AdminPromosPage: React.FC = () => {
 
             {/* Judul */}
             <div>
-              <label className="block text-xs font-semibold text-stone-300 mb-1.5">Judul Promo</label>
+              <label htmlFor={`promo-title-${promo.id}`} className="block text-xs font-semibold text-stone-300 mb-1.5">Judul Promo</label>
               <input
+                id={`promo-title-${promo.id}`}
                 type="text"
                 value={form.title || ''}
                 onChange={(e) => setField(promo.id, 'title', e.target.value)}
@@ -226,10 +270,11 @@ export const AdminPromosPage: React.FC = () => {
 
             {/* Keterangan */}
             <div>
-              <label className="block text-xs font-semibold text-stone-300 mb-1.5">
+              <label htmlFor={`promo-subtitle-${promo.id}`} className="block text-xs font-semibold text-stone-300 mb-1.5">
                 {promo.theme === 'dark' ? 'Keterangan Waktu' : 'Keterangan Harga / Hemat'}
               </label>
               <input
+                id={`promo-subtitle-${promo.id}`}
                 type="text"
                 value={form.subtitle || ''}
                 onChange={(e) => setField(promo.id, 'subtitle', e.target.value)}
@@ -240,15 +285,17 @@ export const AdminPromosPage: React.FC = () => {
 
             {/* Gambar / Video */}
             <div>
-              <label className="block text-xs font-semibold text-stone-300 mb-1.5">Gambar / Video Banner</label>
+              <label htmlFor={`promo-media-${promo.id}`} className="block text-xs font-semibold text-stone-300 mb-1.5">Gambar / Video Banner</label>
               <div className="flex gap-2 items-start">
                 <input
+                  id={`promo-media-${promo.id}`}
                   type="text"
                   value={mediaUrl}
                   onChange={(e) => {
-                    const nextValue = e.target.value.trim();
+                    const nextValue = e.target.value;
                     const nextKind = isVideoUrl(nextValue) ? 'video' : 'image';
                     setField(promo.id, 'mediaType', nextKind);
+                    setField(promo.id, 'imagePublicId', '');
                     if (nextKind === 'video') {
                       setField(promo.id, 'videoUrl', nextValue);
                       setField(promo.id, 'imageUrl', '');
@@ -267,12 +314,12 @@ export const AdminPromosPage: React.FC = () => {
                   {isUploading ? 'Uploading...' : 'Upload'}
                   <input
                     type="file"
-                    accept="image/*,video/*"
+                    accept={ALLOWED_UPLOAD_TYPES.join(',')}
                     className="hidden"
                     disabled={isUploading}
                     onChange={(e) => {
                       const file = e.target.files?.[0];
-                      if (file) handleMediaUpload(promo.id, file);
+                      if (file) void handleMediaUpload(promo.id, file);
                       e.target.value = '';
                     }}
                   />

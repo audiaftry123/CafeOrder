@@ -79,7 +79,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     { id: 'ingredients' as AdminTab, label: 'Bahan Baku & Resep', icon: Boxes },
     { id: 'tables' as AdminTab, label: 'Meja & QR Code', icon: QrCode },
     { id: 'reports' as AdminTab, label: 'Laporan Penjualan', icon: TrendingUp },
-    { id: 'promos' as AdminTab, label: 'Banner Promo', icon: Megaphone },
+    ...(isAdmin ? [{ id: 'promos' as AdminTab, label: 'Banner Promo', icon: Megaphone }] : []),
     { id: 'ml-forecast' as AdminTab, label: 'Prediksi ML & AI', icon: Brain, isPro: true },
     { id: 'settings' as AdminTab, label: 'Pengaturan Cafe', icon: Settings },
   ];

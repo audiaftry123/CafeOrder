@@ -9,37 +9,38 @@ interface PromoBannerProps {
 
 const AnimatedTitle: React.FC<{ text: string; dark?: boolean }> = ({ text, dark = true }) => {
   const [hovered, setHovered] = useState(false);
-  const words = text.split(' ');
+  const words = text.split(' ').map((word, wi) => ({
+    id: `${wi}-${word}`,
+    chars: word.split('').map((char, ci) => ({ id: `${ci}-${char}`, char })),
+  }));
+  const accent = dark ? '#FF6321' : '#059669';
+  const glow = dark ? '0 0 12px rgba(255,99,33,0.7)' : '0 0 12px rgba(5,150,105,0.5)';
   return (
-    <h3
-      className="font-serif font-bold text-base sm:text-lg leading-snug cursor-pointer select-none"
+    <span
+      className="block font-serif font-bold text-base sm:text-lg leading-snug cursor-pointer select-none"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
       {words.map((word, wi) => (
-        <span key={wi} className="inline-block mr-1">
-          {word.split('').map((char, ci) => (
+        <span key={word.id} className="inline-block mr-1">
+          {word.chars.map((c, ci) => (
             <span
-              key={ci}
+              key={c.id}
               className="inline-block transition-all"
               style={{
-                transitionDelay: hovered ? `${(wi * word.length + ci) * 25}ms` : '0ms',
+                transitionDelay: hovered ? `${(wi * word.chars.length + ci) * 25}ms` : '0ms',
                 transitionDuration: hovered ? '300ms' : '150ms',
                 transform: hovered ? 'translateY(-3px)' : 'translateY(0)',
-                color: hovered ? (dark ? '#FF6321' : '#059669') : 'inherit',
-                textShadow: hovered
-                  ? dark
-                    ? '0 0 12px rgba(255,99,33,0.7)'
-                    : '0 0 12px rgba(5,150,105,0.5)'
-                  : 'none',
+                color: hovered ? accent : 'inherit',
+                textShadow: hovered ? glow : 'none',
               }}
             >
-              {char}
+              {c.char}
             </span>
           ))}
         </span>
       ))}
-    </h3>
+    </span>
   );
 };
 
@@ -59,7 +60,22 @@ const ShimmerOverlay: React.FC = () => (
 const isVideoUrl = (value?: string) => {
   if (!value) return false;
   const lower = value.toLowerCase();
-  return /\.(mp4|webm|ogg|mov|m4v|avi)(\?|$)/.test(lower) || lower.includes('video');
+  return /\.(mp4|webm|ogg|mov|m4v|avi)(\?|#|$)/.test(lower) || /res\.cloudinary\.com\/[^/]+\/video\/upload\//.test(lower);
+};
+
+const CardMedia: React.FC<{ promo: Promo; isDark: boolean }> = ({ promo, isDark }) => {
+  const mediaUrl = promo.videoUrl || promo.imageUrl;
+  const isVideo = promo.mediaType === 'video' || (!!promo.videoUrl && !promo.imageUrl) || isVideoUrl(mediaUrl);
+
+  if (!mediaUrl) {
+    return isDark
+      ? <Coffee className="w-8 h-8 text-[#FF6321] group-hover:animate-bounce" />
+      : <ImageIcon className="w-7 h-7 text-stone-400" />;
+  }
+  if (isVideo) {
+    return <video src={mediaUrl} className="w-full h-full object-cover" muted playsInline autoPlay loop />;
+  }
+  return <img src={mediaUrl} alt={promo.title} className="w-full h-full object-cover" referrerPolicy="no-referrer" />;
 };
 
 const PromoCard: React.FC<{
@@ -68,13 +84,12 @@ const PromoCard: React.FC<{
   onSelectPromo?: (promo: { id: string; title: string }) => void;
 }> = ({ promo, promoKey, onSelectPromo }) => {
   const isDark = promo.theme === 'dark';
-  const mediaUrl = promo.videoUrl || promo.imageUrl;
-  const isVideo = promo.mediaType === 'video' || (!!promo.videoUrl && !promo.imageUrl) || isVideoUrl(promo.videoUrl || promo.imageUrl);
 
   return (
-    <div
+    <button
+      type="button"
       onClick={() => onSelectPromo?.({ id: promoKey, title: promo.title })}
-      className={`group relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex items-center justify-between
+      className={`group relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex items-center justify-between text-left
         shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer w-full
         ${isDark
           ? 'bg-[#2C1E12] text-white border border-[#3D2C1E] hover:border-[#FF6321]/40'
@@ -101,11 +116,11 @@ const PromoCard: React.FC<{
         <AnimatedTitle text={promo.title} dark={isDark} />
 
         {/* Keterangan */}
-        <p className={`text-[11px] sm:text-xs flex items-center gap-1 pt-0.5 truncate
+        <span className={`text-[11px] sm:text-xs flex items-center gap-1 pt-0.5 truncate
           ${isDark ? 'text-[#BAB4A6]' : 'text-emerald-700 font-semibold'}`}>
           {isDark && <Clock className="w-3 h-3 text-[#FF6321] flex-shrink-0 group-hover:animate-pulse" />}
           <span className="truncate">{promo.subtitle}</span>
-        </p>
+        </span>
       </div>
 
       {/* Gambar / Video */}
@@ -114,29 +129,7 @@ const PromoCard: React.FC<{
         group-hover:scale-110 ${isDark ? 'group-hover:rotate-3' : 'group-hover:-rotate-3'}
         ${isDark ? 'bg-[#3D2C1E] border border-[#523C2A]' : 'bg-stone-100 border border-[#E6E4DD]'}`}
       >
-        {mediaUrl ? (
-          isVideo ? (
-            <video
-              src={mediaUrl}
-              className="w-full h-full object-cover"
-              muted
-              playsInline
-              autoPlay
-              loop
-            />
-          ) : (
-            <img
-              src={mediaUrl}
-              alt={promo.title}
-              className="w-full h-full object-cover"
-              referrerPolicy="no-referrer"
-            />
-          )
-        ) : (
-          isDark
-            ? <Coffee className="w-8 h-8 text-[#FF6321] group-hover:animate-bounce" />
-            : <ImageIcon className="w-7 h-7 text-stone-400" />
-        )}
+        <CardMedia promo={promo} isDark={isDark} />
         <div className={`absolute inset-0 rounded-xl sm:rounded-2xl ring-0 transition-all duration-300
           ${isDark ? 'group-hover:ring-2 group-hover:ring-[#FF6321]/50' : 'group-hover:ring-2 group-hover:ring-emerald-400/50'}`}
         />
@@ -147,7 +140,7 @@ const PromoCard: React.FC<{
         className="absolute top-0 right-0 w-16 h-16 opacity-0 group-hover:opacity-15 transition-opacity duration-500 pointer-events-none"
         style={{ background: `radial-gradient(circle at top right, ${isDark ? '#FF6321' : '#059669'}, transparent)` }}
       />
-    </div>
+    </button>
   );
 };
 
