@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+cafeorder_db.sql
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+.vercel/
+*.log
