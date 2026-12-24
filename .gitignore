@@ -6,5 +6,5 @@ dist/
 build/
 .vercel/
 *.log
-.DS_Store
 *.stackdump
+.DS_Store
