@@ -1,0 +1,6 @@
+{
+  "name": "CafeOrder",
+  "description": "Sistem pemesanan cafe berbasis QR Code modern dengan manajemen menu, meja, bahan baku (resep stok otomatis), kasir, admin dashboard, dan modul analisis/prediksi penjualan ML.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
